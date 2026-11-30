@@ -35,10 +35,14 @@
   <form class="sheet-box">
     <header>
       <button id="ed-pin" type="button" class="ghost"></button>
+      <button id="ed-image" type="button" class="ghost"><svg><use href="#i-image"/></svg><span></span></button>
+      <span class="spacer"></span>
       <button id="ed-close" type="button" class="round" aria-label="x"><svg><use href="#i-close"/></svg></button>
     </header>
     <input id="ed-title" type="text" autocomplete="off">
     <textarea id="ed-body" rows="10" spellcheck="false"></textarea>
+    <input id="ed-file" type="file" accept="image/png,image/jpeg" multiple hidden>
+    <div id="ed-images" class="ed-images" hidden></div>
     <div class="actions">
       <button id="ed-delete" type="button" class="ghost danger"></button>
       <span class="spacer"></span>

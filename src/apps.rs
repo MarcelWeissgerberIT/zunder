@@ -197,7 +197,7 @@ pub const APPS: &[App] = &[
         images: &[],
         location: false,
         records: 20_000,
-        exports: &["md"],
+        exports: &["md", "zip"],
         scans: false,
         requests: false,
         api: false,
@@ -805,7 +805,7 @@ mod tests {
         assert_eq!(url_of("inbox"), "zunder://app-inbox/");
         // Notizen: lokal, Karteikarten + Markdown-Export, ohne Netz/Abruf/API.
         let notes = by_id("notes").unwrap();
-        assert!(notes.records > 0 && notes.exports == ["md"] && notes.connect.is_empty() && !notes.api && !notes.scans && !notes.requests);
+        assert!(notes.records > 0 && notes.exports == ["md", "zip"] && notes.connect.is_empty() && !notes.api && !notes.scans && !notes.requests);
         assert_eq!(url_of("notes"), "zunder://app-notes/");
         // Später lesen: lokal, Karteikarten, ohne Netz/Abruf/API/Export.
         let read = by_id("read").unwrap();

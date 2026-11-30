@@ -270,6 +270,20 @@ main {
   font-size: 12px;
 }
 
+.note-shots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.note-shots svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* ---- Editor ----------------------------------------------------------------- */
 
 .sheet {
@@ -329,6 +343,64 @@ main {
 
 .spacer {
   flex: 1;
+}
+
+#ed-image {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#ed-image svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---- Screenshots im Editor -------------------------------------------------- */
+
+.ed-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shot {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--col);
+}
+
+.shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.shot-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+.shot-x svg {
+  width: 13px;
+  height: 13px;
+}
+
+.shot-x:hover {
+  background: rgba(0, 0, 0, 0.75);
 }
 
 /* ---- Meldung ---------------------------------------------------------------- */
