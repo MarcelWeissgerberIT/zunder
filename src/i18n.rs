@@ -1128,6 +1128,8 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("tk_new_board", "Board", "Board"),
     ("tk_view_board", "Board", "Board"),
     ("tk_view_list", "Liste", "List"),
+    ("tk_board", "Board", "Board"),
+    ("tk_moved", "Karte verschoben", "Card moved"),
     ("tk_add_card", "Karte hinzufügen …", "Add a card …"),
     ("tk_add_column", "Spalte", "Column"),
     ("tk_add_column_full", "Spalte hinzufügen", "Add column"),

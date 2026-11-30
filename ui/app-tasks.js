@@ -546,6 +546,18 @@
       });
       colors.appendChild(dot);
     }
+    // Board-Auswahl: nur sinnvoll, wenn es mehr als ein Board gibt.
+    const boardSel = $('ed-board');
+    boardSel.textContent = '';
+    for (const [bid, b] of orderedBoards()) {
+      const opt = document.createElement('option');
+      opt.value = bid;
+      opt.textContent = b.name;
+      if (bid === card.b) opt.selected = true;
+      boardSel.appendChild(opt);
+    }
+    $('ed-board-label').textContent = S.tk_board;
+    $('ed-board-row').hidden = boards.size < 2;
     $('ed-delete').textContent = S.tk_delete;
     $('ed-cancel').textContent = S.tk_cancel;
     $('ed-save').textContent = S.tk_save;
@@ -562,6 +574,7 @@
   $('editor').querySelector('form').addEventListener('submit', (event) => {
     event.preventDefault();
     const card = cards.get(editing);
+    let moved = null;
     if (card && edDraft) {
       card.title = clip($('ed-title').value, 200);
       card.body = cleanBody($('ed-note').value, 1200);
@@ -569,10 +582,33 @@
       card.kind = edDraft.kind;
       card.color = edDraft.color;
       if (card.kind === 'note') card.done = false;
+      // Ein anderes Board gewählt: Karte ans Ende der ersten Spalte dort schieben.
+      const target = $('ed-board').value;
+      if (target && target !== card.b && boards.has(target)) {
+        const col0 = boards.get(target).cols[0];
+        if (col0) {
+          moved = { id: editing, from: { b: card.b, col: card.col, order: card.order } };
+          card.order = cardsOf(target, col0.id).reduce((max, [, c]) => Math.max(max, c.order), -1) + 1;
+          card.b = target;
+          card.col = col0.id;
+        }
+      }
       putCard(editing, card);
     }
     closeEditor();
     render();
+    if (moved) {
+      toast(S.tk_moved, () => {
+        const c = cards.get(moved.id);
+        if (c) {
+          c.b = moved.from.b;
+          c.col = moved.from.col;
+          c.order = moved.from.order;
+          putCard(moved.id, c);
+          render();
+        }
+      });
+    }
   });
   $('ed-cancel').addEventListener('click', closeEditor);
   $('ed-close').addEventListener('click', closeEditor);
