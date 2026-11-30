@@ -1534,30 +1534,39 @@
             t0 = at0;
           }
           const now = Date.now();
+          // Auf das schon Gelaufene klemmen ([t0, jetzt]): t0 trägt Sekunden,
+          // die Minuten-Zeiten nicht – ohne Klemmen fiele ein Rand sonst weg.
           const picked = [];
           for (const record of breakRows) {
             const breakStart = read(record.from.value);
             const breakEnd = read(record.until.value);
             if (breakStart < 0 || breakEnd <= breakStart) continue;
-            const f = at(breakStart);
-            const t = at(breakEnd);
-            if (f >= t0 && t > f && t <= now) picked.push([f, t]);
+            const f = Math.max(t0, at(breakStart));
+            const t = Math.min(now, at(breakEnd));
+            if (t > f) picked.push([f, t]);
           }
           picked.sort((a, b) => a[0] - b[0]);
           const chosen = !typed ? '' : typed.toLowerCase() === current.toLowerCase() ? running.p : projectFor(findProject(typed, true));
-          // Die Abschnitte als Millisekunden-Zeiten (wie die Pausen der Uhr).
+          // Die Abschnitte als Millisekunden-Zeiten (wie die Pausen der Uhr). Der
+          // Beginn wird auf die Uhr geklemmt (t0 trägt Sekunden, die Minuten-Zeit
+          // nicht); das Ende darf über „jetzt" hinausgehen – die Uhr läuft ja weiter,
+          // und die Karte rechnet ohnehin nur den verstrichenen Teil ab. Was ganz
+          // vor dem Beginn liegt, meldet ein Hinweis statt es zu schlucken.
           const segsOut = [];
+          let segDropped = false;
           for (const record of segRows) {
             const name = cleanSegName(record.name.value);
             const segStart = read(record.from.value);
             const segEnd = read(record.until.value);
-            if (!name || segStart < 0 || segEnd <= segStart) continue;
-            const f = at(segStart);
+            if (!name) continue;
+            const f = Math.max(t0, at(segStart));
             const t = at(segEnd);
-            if (f >= t0 && t > f && t <= now) {
+            if (segStart >= 0 && segEnd > segStart && t > f) {
               const item = { s: f, e: t, n: name };
               if (record.cut.classList.contains('on')) item.x = 1;
               segsOut.push(item);
+            } else {
+              segDropped = true;
             }
           }
           running.p = chosen;
@@ -1571,6 +1580,7 @@
           editRun = false;
           saveNote();
           render();
+          if (segDropped) toast(S.tm_seg_outside);
         });
         return;
       }

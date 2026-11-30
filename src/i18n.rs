@@ -787,6 +787,7 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("tm_seg_name", "Name, z. B. Fahrzeit", "Name, e.g. travel"),
     ("tm_seg_cut", "herausrechnen", "subtract"),
     ("tm_seg_counts", "zählt mit", "counts in"),
+    ("tm_seg_outside", "Ein Abschnitt lag außerhalb der gelaufenen Zeit und wurde nicht gespeichert.", "A segment was outside the tracked time and was not saved."),
     ("tm_view_day", "Tag", "Day"),
     ("tm_view_week", "Woche", "Week"),
     ("tm_view_month", "Monat", "Month"),
