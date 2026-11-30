@@ -626,6 +626,8 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("nt_sort_created", "Zuletzt erstellt", "Recently created"),
     ("nt_sort_title", "Titel", "Title"),
     ("nt_export", "Export", "Export"),
+    ("nt_export_md", "Sammel-Markdown", "Combined Markdown"),
+    ("nt_export_zip", "ZIP für Claude Code", "ZIP for Claude Code"),
     ("nt_count", "{n} Notizen", "{n} notes"),
     ("nt_empty", "Noch keine Notizen.", "No notes yet."),
     ("nt_no_results", "Nichts gefunden.", "Nothing found."),

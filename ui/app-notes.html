@@ -17,7 +17,13 @@
   <div id="bar-right">
     <input id="search" type="search" autocomplete="off" spellcheck="false">
     <select id="sort"></select>
-    <button id="export" type="button" class="ghost"></button>
+    <div class="menu-wrap">
+      <button id="export" type="button" class="ghost" aria-haspopup="true"></button>
+      <div id="export-menu" class="menu" hidden>
+        <button id="export-md" type="button"></button>
+        <button id="export-zip" type="button"></button>
+      </div>
+    </div>
     <button id="new-btn" type="button" class="primary"></button>
   </div>
 </header>

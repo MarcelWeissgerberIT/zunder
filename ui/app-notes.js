@@ -523,7 +523,39 @@
     return out;
   }
 
-  $('export').addEventListener('click', exportZip);
+  // Export-Menü: Sammel-Markdown (eine .md mit allen Notizen) oder ZIP für Claude Code.
+  const exportMenu = $('export-menu');
+  const closeExportMenu = () => { exportMenu.hidden = true; };
+  $('export').addEventListener('click', (event) => {
+    event.stopPropagation();
+    exportMenu.hidden = !exportMenu.hidden;
+  });
+  $('export-md').addEventListener('click', () => { closeExportMenu(); exportMd(); });
+  $('export-zip').addEventListener('click', () => { closeExportMenu(); exportZip(); });
+  document.addEventListener('click', (event) => {
+    if (!exportMenu.hidden && !event.target.closest('.menu-wrap')) closeExportMenu();
+  });
+
+  // Sammel-Markdown: alle Notizen in einer Datei, zum schnellen Lesen oder Weitergeben.
+  async function exportMd() {
+    const parts = ['# ' + S.nt_title, ''];
+    for (const [id, note] of ordered()) {
+      parts.push('## ' + (note.title || S.nt_untitled));
+      const meta = [];
+      if (note.pinned) meta.push(S.nt_pinned);
+      const created = dateLabel(note.when);
+      if (created) meta.push(created);
+      if (meta.length) parts.push('_' + meta.join(' · ') + '_');
+      parts.push('');
+      if (note.body) parts.push(note.body, '');
+      const shots = imagesOf(id);
+      if (shots.length) parts.push('_' + text('nt_count_shots', { n: shots.length }) + '_', '');
+      parts.push('---', '');
+    }
+    const name = slug(S.nt_file, 'notizen') + '-' + new Date().toISOString().slice(0, 10) + '.md';
+    const ok = await Z.saveFile(name, new Blob([parts.join('\n')], { type: 'text/markdown' }));
+    toast(ok ? S.nt_exported : S.nt_save_failed);
+  }
 
   async function exportZip() {
     const enc = new TextEncoder();
@@ -654,7 +686,9 @@
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !$('editor').hidden) closeEditor();
+    if (event.key !== 'Escape') return;
+    if (!exportMenu.hidden) closeExportMenu();
+    else if (!$('editor').hidden) closeEditor();
   });
 
   $('title').textContent = S.nt_title;
@@ -663,6 +697,8 @@
   $('search').setAttribute('aria-label', S.nt_search);
   $('sort').setAttribute('aria-label', S.nt_sort);
   $('export').textContent = S.nt_export;
+  $('export-md').textContent = S.nt_export_md;
+  $('export-zip').textContent = S.nt_export_zip;
   $('trouble-text').textContent = S.nt_load_failed;
   $('trouble-retry').textContent = S.nt_retry;
   document.title = S.app_notes;
