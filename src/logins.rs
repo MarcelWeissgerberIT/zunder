@@ -48,7 +48,7 @@ const UNLOCK_PANEL: Duration = Duration::from_secs(300);
 /// So lange darf nach der Freigabe einer Ausfuhr deren Ziel gewählt werden.
 const EXPORT_WINDOW: Duration = Duration::from_secs(300);
 /// Ein kopiertes Passwort verschwindet nach dieser Zeit aus der Zwischenablage.
-const CLIPBOARD_SECONDS: u64 = 90;
+pub(crate) const CLIPBOARD_SECONDS: u64 = 90;
 /// Mehr Zeilen nimmt eine Einfuhr nicht an.
 const IMPORT_LIMIT: usize = 20_000;
 
@@ -150,6 +150,9 @@ pub enum AuthThen {
     Edit { window: WindowId, login: i64, username: String, password: Option<String>, query: String },
     Export { window: WindowId },
     DisableAuth { window: WindowId },
+    /// Die Token-App möchte einen Eintrag öffnen, kopieren oder anzeigen
+    /// (`tokens.rs`); `n` ist die Nummer ihrer Anfrage.
+    Token { window: WindowId, tab: TabId, n: u32, id: String, how: crate::tokens::Use },
 }
 
 fn error_text(error: &VaultError) -> String {
@@ -947,7 +950,10 @@ impl App {
                     .map(|(token, _)| *token)
                     .collect();
                 for token in stale {
-                    self.auth_waiting.remove(&token);
+                    // Wartet die Token-App darauf, erfährt sie es gleich.
+                    if let Some((AuthThen::Token { window, tab, n, .. }, _)) = self.auth_waiting.remove(&token) {
+                        self.token_denied(window, tab, n);
+                    }
                     native::auth_finished(token);
                 }
             }
@@ -957,7 +963,7 @@ impl App {
 
     /// Führt etwas aus, das Touch ID verlangt – ohne erneute Abfrage nur, wenn
     /// für genau diesen Zweck gerade erst gefragt wurde.
-    fn with_auth(&mut self, then: AuthThen, reason_key: &str, gate: Gate) {
+    pub(crate) fn with_auth(&mut self, then: AuthThen, reason_key: &str, gate: Gate) {
         let open = match gate {
             Gate::Fill => still(self.fill_unlocked_until),
             Gate::Panel => still(self.panel_unlocked_until),
@@ -991,6 +997,9 @@ impl App {
             if let Some(win) = self.windows.get_mut(&window) {
                 win.send(json!({ "t": "pwSecret", "id": login, "password": Value::Null }));
             }
+        } else if let AuthThen::Token { window, tab, n, .. } = then {
+            // Die Token-App wartet ebenfalls.
+            self.token_denied(window, tab, n);
         }
     }
 
@@ -1018,6 +1027,7 @@ impl App {
             AuthThen::Edit { window, login, username, password, query } => {
                 self.edit_login(window, login, &username, password, &query)
             }
+            AuthThen::Token { window, tab, n, id, how } => self.token_now(window, tab, n, &id, how),
             AuthThen::Export { window } => {
                 // Die Freigabe gilt für genau eine Ausfuhr, deren Ziel jetzt gewählt wird.
                 self.export_until = Some(Instant::now() + EXPORT_WINDOW);

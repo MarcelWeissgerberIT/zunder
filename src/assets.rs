@@ -122,6 +122,9 @@ fn embedded(name: &str) -> Option<&'static [u8]> {
         "app-memory.html" => ui!("app-memory.html"),
         "app-memory.css" => ui!("app-memory.css"),
         "app-memory.js" => ui!("app-memory.js"),
+        "app-tokens.html" => ui!("app-tokens.html"),
+        "app-tokens.css" => ui!("app-tokens.css"),
+        "app-tokens.js" => ui!("app-tokens.js"),
         _ => return None,
     })
 }

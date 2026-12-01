@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title></title>
+<link rel="stylesheet" href="apps.css">
+<link rel="stylesheet" href="app-tokens.css">
+</head>
+<body>
+<!--ICONS-->
+<header id="bar">
+  <label id="search-box">
+    <svg><use href="#i-search"/></svg>
+    <input id="search" type="search" autocomplete="off" spellcheck="false">
+  </label>
+  <button id="new-btn" type="button" class="primary"><svg><use href="#i-plus"/></svg><span id="new-label"></span></button>
+</header>
+<nav id="tags" hidden></nav>
+
+<p id="private-note" class="banner" hidden></p>
+<p id="trouble" class="banner" hidden><span id="trouble-text"></span> <button id="trouble-retry" type="button" class="ghost"></button></p>
+
+<main>
+  <div id="grid"></div>
+  <div id="empty" class="empty" hidden>
+    <span class="empty-icon"><svg><use href="#i-key"/></svg></span>
+    <h2 id="empty-title"></h2>
+    <p id="empty-text"></p>
+  </div>
+  <p id="no-match" class="empty" hidden></p>
+  <p id="hint" hidden></p>
+</main>
+
+<!-- Eintrag anlegen oder ändern -->
+<section id="editor" class="sheet" hidden>
+  <form class="sheet-box" autocomplete="off">
+    <header>
+      <h2 id="ed-heading"></h2>
+      <button id="ed-close" type="button" class="round"><svg><use href="#i-close"/></svg></button>
+    </header>
+    <div class="ed-top">
+      <span id="ed-avatar"></span>
+      <input id="ed-name" type="text" maxlength="60" spellcheck="false">
+    </div>
+    <label class="field">
+      <span id="ed-url-label" class="label"></span>
+      <input id="ed-url" type="text" inputmode="url" spellcheck="false" maxlength="2000">
+    </label>
+    <div class="field">
+      <label id="ed-token-label" class="label" for="ed-token"></label>
+      <span class="secret">
+        <input id="ed-token" type="password" spellcheck="false" maxlength="3000">
+        <button id="ed-reveal" type="button" class="round"><svg><use id="ed-eye" href="#i-eye"/></svg></button>
+      </span>
+      <span id="ed-help" class="help"></span>
+    </div>
+    <div class="field">
+      <label id="ed-tags-label" class="label" for="ed-tag"></label>
+      <div id="ed-tags" class="tag-input">
+        <input id="ed-tag" type="text" maxlength="24" spellcheck="false">
+      </div>
+      <div id="ed-tag-hints" class="tag-hints" hidden></div>
+    </div>
+    <div class="field">
+      <span id="ed-color-label" class="label"></span>
+      <div id="ed-colors" class="swatches"></div>
+    </div>
+    <div class="field">
+      <span id="ed-icon-label" class="label"></span>
+      <div id="ed-icons" class="glyphs"></div>
+    </div>
+    <p id="ed-error" class="error" hidden></p>
+    <div class="ed-actions">
+      <button id="ed-delete" type="button" class="ghost danger"></button>
+      <span class="spacer"></span>
+      <button id="ed-cancel" type="button" class="ghost"></button>
+      <button id="ed-save" type="submit" class="primary"></button>
+    </div>
+  </form>
+</section>
+
+<div id="toast" hidden>
+  <span id="toast-text"></span>
+  <button id="toast-undo" type="button"></button>
+</div>
+
+<!--DATA-->
+<script src="apps.js"></script>
+<script src="app-tokens.js"></script>
+</body>
+</html>

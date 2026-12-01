@@ -84,6 +84,15 @@ fn binding(origin: &str, username: &str) -> Vec<u8> {
     bound
 }
 
+/// Woran das verschlüsselte Geheimnis eines Eintrags der Token-App gebunden
+/// ist: an genau diesen Eintrag (`tokens.rs`). Der eigene Anfang trennt es
+/// von den Passwörtern – keins lässt sich als das andere öffnen.
+fn token_binding(id: &str) -> Vec<u8> {
+    let mut bound = b"zunder-token-v1\0".to_vec();
+    bound.extend_from_slice(id.as_bytes());
+    bound
+}
+
 fn cipher(key: &[u8; 32]) -> Result<LessSafeKey, VaultError> {
     UnboundKey::new(&CHACHA20_POLY1305, key)
         .map(LessSafeKey::new)
@@ -91,17 +100,21 @@ fn cipher(key: &[u8; 32]) -> Result<LessSafeKey, VaultError> {
 }
 
 fn seal_with(key: &[u8; 32], origin: &str, username: &str, password: &str) -> Result<Vec<u8>, VaultError> {
+    seal_bound(key, binding(origin, username), password)
+}
+
+fn open_with(key: &[u8; 32], origin: &str, username: &str, blob: &[u8]) -> Result<String, VaultError> {
+    open_bound(key, binding(origin, username), blob)
+}
+
+fn seal_bound(key: &[u8; 32], bound: Vec<u8>, plain: &str) -> Result<Vec<u8>, VaultError> {
     let mut nonce = [0u8; NONCE_LEN];
     SystemRandom::new()
         .fill(&mut nonce)
         .map_err(|_| VaultError::Other("keine Zufallszahlen".into()))?;
-    let mut data = password.as_bytes().to_vec();
+    let mut data = plain.as_bytes().to_vec();
     cipher(key)?
-        .seal_in_place_append_tag(
-            Nonce::assume_unique_for_key(nonce),
-            Aad::from(binding(origin, username)),
-            &mut data,
-        )
+        .seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(bound), &mut data)
         .map_err(|_| VaultError::Other("Verschlüsseln fehlgeschlagen".into()))?;
     let mut blob = Vec::with_capacity(1 + NONCE_LEN + data.len());
     blob.push(BLOB_VERSION);
@@ -110,14 +123,14 @@ fn seal_with(key: &[u8; 32], origin: &str, username: &str, password: &str) -> Re
     Ok(blob)
 }
 
-fn open_with(key: &[u8; 32], origin: &str, username: &str, blob: &[u8]) -> Result<String, VaultError> {
+fn open_bound(key: &[u8; 32], bound: Vec<u8>, blob: &[u8]) -> Result<String, VaultError> {
     if blob.len() < 1 + NONCE_LEN + TAG_LEN || blob[0] != BLOB_VERSION {
         return Err(VaultError::Damaged);
     }
     let nonce = Nonce::try_assume_unique_for_key(&blob[1..1 + NONCE_LEN]).map_err(|_| VaultError::Damaged)?;
     let mut data = blob[1 + NONCE_LEN..].to_vec();
     let plain = cipher(key)?
-        .open_in_place(nonce, Aad::from(binding(origin, username)), &mut data)
+        .open_in_place(nonce, Aad::from(bound), &mut data)
         .map_err(|_| VaultError::Damaged)?;
     String::from_utf8(plain.to_vec()).map_err(|_| VaultError::Damaged)
 }
@@ -285,6 +298,18 @@ impl Vault {
     pub fn open(&mut self, origin: &str, username: &str, blob: &[u8]) -> Result<String, VaultError> {
         let key = self.key(false)?;
         open_with(&key, origin, username, blob)
+    }
+
+    /// Verschlüsselt das Geheimnis eines Eintrags der Token-App – gebunden an
+    /// seine Kennung. `fresh` wie bei `seal`.
+    pub fn seal_token(&mut self, id: &str, secret: &str, fresh: bool) -> Result<Vec<u8>, VaultError> {
+        let key = self.key_for_writing(fresh)?;
+        seal_bound(&key, token_binding(id), secret)
+    }
+
+    pub fn open_token(&mut self, id: &str, blob: &[u8]) -> Result<String, VaultError> {
+        let key = self.key(false)?;
+        open_bound(&key, token_binding(id), blob)
     }
 }
 
@@ -510,6 +535,20 @@ mod tests {
         // Auch ein leeres Passwort lässt sich hin- und zurückwandeln.
         let empty = seal_with(&key, "https://a.example", "", "").unwrap();
         assert_eq!(open_with(&key, "https://a.example", "", &empty).unwrap(), "");
+    }
+
+    #[test]
+    fn tokens_are_bound_to_their_entry() {
+        let key = [7u8; 32];
+        let blob = seal_bound(&key, token_binding("k1"), r#"{"t":"sk-geheim","u":""}"#).unwrap();
+        assert_eq!(open_bound(&key, token_binding("k1"), &blob).unwrap(), r#"{"t":"sk-geheim","u":""}"#);
+        assert!(!blob.windows(6).any(|w| w == b"geheim"));
+        // Zu einem anderen Eintrag umgehängt: unlesbar.
+        assert_eq!(open_bound(&key, token_binding("k2"), &blob), Err(VaultError::Damaged));
+        // Ein Token ist kein Passwort und umgekehrt – auch nicht bei passend gewählten Namen.
+        let password = seal_with(&key, "k1", "", "sk-geheim").unwrap();
+        assert_eq!(open_bound(&key, token_binding("k1"), &password), Err(VaultError::Damaged));
+        assert_eq!(open_with(&key, "k1", "", &blob), Err(VaultError::Damaged));
     }
 
     #[test]

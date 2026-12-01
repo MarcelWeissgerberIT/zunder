@@ -154,6 +154,19 @@
       return call('api', { api: payload }, { timeout: 60000, progress, done: (answer) => answer.state !== 'loading' });
     },
 
+    // Lässt den Browser ein Geheimnis verschlüsselt ablegen oder damit etwas
+    // tun – nur die Token-App darf das. `payload` ist { action: 'seal' | 'open'
+    // | 'copy' | 'reveal', id, … }. Den Schlüssel sieht die Seite nie, das
+    // Lesbare nur auf 'reveal'. Zwischenstand 'auth' (Touch ID wird abgefragt);
+    // Antwort-Zustände u. a. 'ok', 'denied', 'bad_url', 'empty', 'no_url',
+    // 'no_token', 'missing', 'unreadable', 'keylost', 'keychain', 'private',
+    // 'full', 'too_big', 'timeout'.
+    token(payload, progress) {
+      const message = 'A:' + JSON.stringify({ n: 0, op: 'token', tok: payload });
+      if (new TextEncoder().encode(message).length > 4000) return Promise.resolve({ state: 'too_big' });
+      return call('token', { tok: payload }, { timeout: 120000, progress, done: (answer) => answer.state !== 'auth' });
+    },
+
     // Die Karteikarten der App (wo für sie welche eingetragen sind): viele
     // kleine Einträge, jeder ein Objekt unter seiner Kennung aus Buchstaben,
     // Ziffern, „-“ und „_“.

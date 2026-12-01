@@ -34,6 +34,7 @@ mod sitecheck;
 mod sites;
 mod stealth;
 mod store;
+mod tokens;
 mod translate;
 mod vault;
 mod wallpapers;

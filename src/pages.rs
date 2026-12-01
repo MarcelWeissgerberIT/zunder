@@ -916,6 +916,18 @@ impl App {
                     self.app_reply(window, tab_id, app.id, n, json!({ "state": "sending" }));
                 }
             }
+            // Die Token-App lässt den Browser verschlüsseln, öffnen, kopieren
+            // und – auf Wunsch – anzeigen. Schlüssel und Lesbares behält der
+            // Browser (`tokens.rs`). Private Fenster haben keine Tokens.
+            Op::Token(input) => {
+                if !app.tokens {
+                    self.app_reply(window, tab_id, app.id, n, json!({ "state": "refused" }));
+                } else if private {
+                    self.app_reply(window, tab_id, app.id, n, json!({ "state": "private" }));
+                } else {
+                    self.token_call(window, tab_id, n, &input);
+                }
+            }
             // Der Posteingang lässt den Browser Atlas abrufen. Lesen/Schreiben
             // der Einstellung läuft hier (Hauptthread), der eigentliche Abruf im
             // Hintergrund. Der Token bleibt nativ; im Stealth-Fenster gar nichts.

@@ -773,6 +773,29 @@ impl Store {
         }
     }
 
+    /// Eine einzelne Karte. `Err`: Die Datenbank ließ sich nicht lesen – das
+    /// ist etwas anderes als „gibt es nicht“ (`Ok(None)`).
+    pub fn app_record(&self, app: &str, id: &str) -> Result<Option<String>, ()> {
+        let mut statement = self
+            .db
+            .prepare_cached("SELECT data FROM app_records WHERE app = ?1 AND id = ?2")
+            .map_err(|_| ())?;
+        let mut rows = statement.query(params![app, id]).map_err(|_| ())?;
+        match rows.next().map_err(|_| ())? {
+            Some(row) => row.get::<_, String>(0).map(Some).map_err(|_| ()),
+            None => Ok(None),
+        }
+    }
+
+    /// Hat die App eine Karte, deren Kennung so beginnt? Im Zweifel (Datenbank
+    /// unlesbar): ja – so entsteht nichts, das Vorhandenes unlesbar machte.
+    pub fn has_app_records_from(&self, app: &str, prefix: &str) -> bool {
+        self.db
+            .prepare_cached("SELECT 1 FROM app_records WHERE app = ?1 AND substr(id, 1, length(?2)) = ?2 LIMIT 1")
+            .and_then(|mut statement| statement.exists(params![app, prefix]))
+            .unwrap_or(true)
+    }
+
     /// Wirft eine Karte weg. Dass es sie gar nicht gab, ist kein Fehler.
     pub fn remove_app_record(&self, app: &str, id: &str) -> bool {
         self.db.execute("DELETE FROM app_records WHERE app = ?1 AND id = ?2", params![app, id]).is_ok()
@@ -1104,6 +1127,16 @@ mod tests {
         assert_eq!(store.app_record_count("time"), 2);
         assert_eq!(store.put_app_record("time", "e3", "{}", 3), RecordPut::Stored);
         assert_eq!(store.app_record_count("weather"), 1);
+        // Eine einzelne Karte; Kennungen, die so beginnen.
+        assert_eq!(store.app_record("time", "p-1"), Ok(Some("{\"name\":\"Kunde\"}".to_string())));
+        assert_eq!(store.app_record("time", "p-2"), Ok(None));
+        assert_eq!(store.app_record("weather", "p-1"), Ok(None));
+        assert!(store.has_app_records_from("time", "p-"));
+        assert!(!store.has_app_records_from("time", "s-"));
+        assert!(!store.has_app_records_from("weather", "p-"));
+        // „P-“ ist nicht „p-“, und „_“ ist kein Platzhalter.
+        assert!(!store.has_app_records_from("time", "P-"));
+        assert!(!store.has_app_records_from("time", "p_"));
         // Den Verlauf zu löschen, lässt die Karten stehen.
         store.clear_history();
         assert_eq!(store.app_record_count("time"), 3);
@@ -1114,6 +1147,8 @@ mod tests {
         // Lässt sich die Datenbank nicht lesen, ist das kein leeres Ergebnis.
         store.db.execute_batch("DROP TABLE app_records; DROP TABLE settings;").unwrap();
         assert_eq!(store.app_records("time", "", 10, 1000), None);
+        assert_eq!(store.app_record("time", "p-1"), Err(()));
+        assert!(store.has_app_records_from("time", "s-"));
         assert_eq!(store.try_setting("app.time.data"), Err(()));
         assert!(!store.try_set_setting("app.time.data", "{}"));
         assert_eq!(store.put_app_record("time", "e9", "{}", 3), RecordPut::Failed);

@@ -62,6 +62,11 @@ pub struct App {
     /// Schlüsselbund, die Seite sieht ihn nie; die Serveradresse ist eine
     /// Einstellung des Browsers, nicht etwas, das die Seite je Anfrage bestimmt.
     pub api: bool,
+    /// Darf sie Geheimnisse beim Browser verschlüsselt ablegen und ihn bitten,
+    /// damit einen Link zu öffnen oder etwas in die Zwischenablage zu legen? Nur
+    /// die Token-App (`tokens.rs`). Den Schlüssel sieht sie nie, das Lesbare
+    /// nur auf ausdrücklichen Wunsch (Touch ID).
+    pub tokens: bool,
 }
 
 pub const APPS: &[App] = &[
@@ -89,6 +94,7 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: false,
         api: false,
+        tokens: false,
     },
     // Zeiterfassung: Sie geht gar nicht ins Netz. Was gebucht ist, liegt als
     // Karteikarten beim Browser – genug für viele Jahre.
@@ -108,6 +114,7 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: false,
         api: false,
+        tokens: false,
     },
     // Sicherheitscheck: ruft eine Adresse ab und prüft sie – damit man die
     // eigenen Seiten härten kann. Der Abruf macht der Browser, nicht die Seite.
@@ -128,6 +135,7 @@ pub const APPS: &[App] = &[
         scans: true,
         requests: false,
         api: false,
+        tokens: false,
     },
     // Request-Inspektor: eine HTTP-Anfrage zusammenstellen und die rohe Antwort
     // sehen – wie `curl`, für die eigenen Schnittstellen. Der Browser schickt sie.
@@ -147,6 +155,7 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: true,
         api: false,
+        tokens: false,
     },
     // Aufgaben: Todos und Notizen auf Kanban-Boards. Rein lokal, kein Netz.
     App {
@@ -165,6 +174,7 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: false,
         api: false,
+        tokens: false,
     },
     // Posteingang: Zunder als Client für Atlas. Die Seite geht nicht ins Netz;
     // der Browser ruft Atlas ab (`inbox.rs`), der Token bleibt im Schlüsselbund.
@@ -184,6 +194,7 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: false,
         api: true,
+        tokens: false,
     },
     // Notizen: schnelle Notizen, rein lokal (Karteikarten), kein Netz.
     App {
@@ -201,6 +212,7 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: false,
         api: false,
+        tokens: false,
     },
     // Später lesen: eine Leseliste. Seiten kommen über den Befehl „Später lesen“
     // hinein (commands.rs); die App selbst geht nicht ins Netz (Links öffnen
@@ -220,6 +232,7 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: false,
         api: false,
+        tokens: false,
     },
     // Gedächtnis: Seiten, die der Mensch gemerkt hat, als Text (für den
     // Assistenten). Hinein kommen sie über den Befehl „Seite ins Gedächtnis
@@ -239,6 +252,28 @@ pub const APPS: &[App] = &[
         scans: false,
         requests: false,
         api: false,
+        tokens: false,
+    },
+    // Tokens: Zugangstoken und Demo-Links, verschlüsselt mit dem Schlüssel des
+    // Passwort-Tresors. Die App geht nicht ins Netz; Links öffnet der Browser.
+    App {
+        id: "tokens",
+        name: "app_tokens",
+        about: "app_tokens_about",
+        icon: "key",
+        page: "app-tokens.html",
+        files: &["apps.css", "apps.js", "app-tokens.css", "app-tokens.js"],
+        connect: &[],
+        images: &[],
+        location: false,
+        // Je Eintrag zwei Karten: lesbar zum Suchen, verschlüsselt das Geheimnis.
+        records: 2000,
+        // Geheimnisse gehen nicht als Datei hinaus.
+        exports: &[],
+        scans: false,
+        requests: false,
+        api: false,
+        tokens: true,
     },
 ];
 
@@ -387,6 +422,9 @@ pub enum Op {
     /// Den Browser einen Dienst (Atlas) abrufen lassen – das JSON-Objekt der
     /// Bitte als Text (`{action,…}`; `inbox.rs` liest es). Nur der Posteingang.
     Api(String),
+    /// Ein Geheimnis verschlüsselt ablegen, öffnen, kopieren oder anzeigen –
+    /// das JSON-Objekt der Bitte als Text (`tokens.rs` liest es). Nur die Token-App.
+    Token(String),
 }
 
 /// Eine Anfrage: laufende Nummer (unter der die Antwort zurückkommt) und Wunsch.
@@ -451,6 +489,16 @@ fn wish(value: &Value) -> Option<Op> {
                 return None;
             }
             Op::Api(text)
+        }
+        "token" => {
+            // Wie beim Posteingang: das Bitte-Objekt als Text weiter; gelesen
+            // und geprüft wird es erst nativ (`tokens::action`).
+            let payload = value.get("tok").filter(|value| value.is_object())?;
+            let text = serde_json::to_string(payload).ok()?;
+            if text.len() > 4096 {
+                return None;
+            }
+            Op::Token(text)
         }
         _ => return None,
     })
@@ -689,6 +737,15 @@ mod tests {
         let long = "a".repeat(2_001);
         let body = json!({ "n": 9, "op": "scan", "url": long }).to_string();
         assert_eq!(parse(&body), Err(Some(9)));
+        // Die Token-App: das Bitte-Objekt geht als Text weiter, geprüft wird nativ.
+        assert_eq!(
+            parse(r#"{"n":10,"op":"token","tok":{"action":"open","id":"k1"}}"#),
+            Ok(Call { n: 10, op: Op::Token(r#"{"action":"open","id":"k1"}"#.into()) })
+        );
+        assert_eq!(parse(r#"{"n":10,"op":"token","tok":"open"}"#), Err(Some(10)));
+        assert_eq!(parse(r#"{"n":10,"op":"token"}"#), Err(Some(10)));
+        let big = json!({ "n": 10, "op": "token", "tok": { "action": "seal", "id": "k1", "token": "x".repeat(4100) } }).to_string();
+        assert_eq!(parse(&big), Err(Some(10)));
         // Eine volle Antwort bleibt weit unter dem, was eine Skriptzeile verträgt,
         // und eine Karte passt samt Verpackung durch den Kanal der Seiten.
         assert!(LIST_BYTES >= RECORD_MAX && LIST_BYTES <= 1_000_000);
@@ -752,6 +809,7 @@ mod tests {
             ("app-notes.js", include_str!("../ui/app-notes.js")),
             ("app-read.js", include_str!("../ui/app-read.js")),
             ("app-memory.js", include_str!("../ui/app-memory.js")),
+            ("app-tokens.js", include_str!("../ui/app-tokens.js")),
         ];
         for (name, script) in scripts {
             let keys = text_keys(script);
@@ -811,6 +869,13 @@ mod tests {
         let read = by_id("read").unwrap();
         assert!(read.records > 0 && read.exports.is_empty() && read.connect.is_empty() && !read.api && !read.scans && !read.requests);
         assert_eq!(url_of("read"), "zunder://app-read/");
+        // Tokens: verschlüsselt beim Browser – als einzige App; ohne Netz der
+        // Seite, ohne Standort, ohne Abruf, ohne Export.
+        let tokens = by_id(crate::tokens::APP).unwrap();
+        assert!(tokens.tokens && tokens.records > 0 && tokens.connect.is_empty() && tokens.images.is_empty());
+        assert!(!tokens.location && tokens.exports.is_empty() && !tokens.api && !tokens.scans && !tokens.requests);
+        assert_eq!(APPS.iter().filter(|app| app.tokens).count(), 1);
+        assert_eq!(url_of("tokens"), "zunder://app-tokens/");
         // Dateien sichert nur die Zeiterfassung – als Tabelle, sonst nichts.
         assert!(may_export(time, "zeiten-2026-11.csv") && may_export(time, "ZEITEN.CSV"));
         for name in ["zeiten.html", "zeiten.csv.app", "zeiten.command", "zeiten", "csv"] {

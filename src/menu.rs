@@ -68,6 +68,7 @@ pub fn build() -> Menu {
         &item("app_notes", "m_app_notes", None),
         &item("app_read", "m_app_read", None),
         &item("app_memory", "m_app_memory", None),
+        &item("app_tokens", "m_app_tokens", None),
         &sep(),
         &item("close_tab", "m_close_tab", key(CMD, Code::KeyW)),
         &item("close_window", "m_close_window", key(CMD | SHIFT, Code::KeyW)),
