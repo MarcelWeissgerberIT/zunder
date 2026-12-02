@@ -21,7 +21,20 @@ use std::fmt::Write as _;
 
 /// Hochzählen, wenn sich an der Übersetzung etwas ändert: Dann werden die
 /// zwischengespeicherten Listen neu gebaut.
-pub const CONVERTER: u32 = 1;
+pub const CONVERTER: u32 = 2;
+
+/// Zunders eigene Ausnahmen, in der Schreibweise der Listen. Der Blocker hängt
+/// sie hinter die großen Listen (`blocker.rs`); sie gelten dann wie deren
+/// Ausnahmen in jedem Teil. Hier steht nur, was eine Seite nachweislich
+/// kaputt macht – und nur für genau diese Seite.
+///
+/// * YouTube: Ohne gespeicherte Wahl zu Cookies wartet die Seite auf ihren
+///   eigenen Ping `generate_204`, den EasyPrivacy als Bild sperrt. Gesperrt
+///   bleibt sie leer – auch „Bevor Sie zu YouTube weitergehen“ erscheint
+///   nicht, sodass sich nichts wählen und merken lässt. Das trifft jedes
+///   private Fenster und jeden ersten Besuch. Der Ping geht nur an YouTube
+///   selbst, auf dessen eigener Seite.
+pub const OWN_EXCEPTIONS: &str = "@@||youtube.com/generate_204$image,domain=youtube.com";
 
 pub struct Source {
     /// Dateiname ohne Endung.
@@ -1433,6 +1446,23 @@ mod tests {
             all.iter().filter(|r| r["trigger"]["load-context"] == serde_json::json!(["child-frame"])).collect();
         assert_eq!(frames.len(), 2);
         assert!(frames.iter().all(|r| r["trigger"]["resource-type"] == serde_json::json!(["document"])));
+    }
+
+    #[test]
+    fn own_exceptions_free_youtubes_ping_only_on_youtube() {
+        // So hängt der Blocker sie an: hinter die Listen, in dieselbe Übersetzung.
+        let converted = convert(&["/generate_204?$image", OWN_EXCEPTIONS], false);
+        let net: Vec<serde_json::Value> = serde_json::from_str(converted.lists.last().unwrap()).unwrap();
+        assert_eq!(net.len(), 2);
+        assert_eq!(net[0]["action"]["type"], "block");
+        assert_eq!(net[1]["action"]["type"], "ignore-previous-rules");
+        assert_eq!(net[1]["trigger"]["url-filter"], r"^[htpsw]+://([^:/]+\.)?youtube\.com\.?/generate_204");
+        // Nur auf YouTube selbst und nur für Bilder – anderswo bleibt der Ping gesperrt.
+        assert_eq!(net[1]["trigger"]["if-domain"], serde_json::json!(["*youtube.com"]));
+        assert_eq!(net[1]["trigger"]["resource-type"], serde_json::json!(["image", "svg-document"]));
+        // Jede eigene Zeile ist eine Ausnahme, keine fällt weg, keine sperrt.
+        let own = convert(&[OWN_EXCEPTIONS], false).stats;
+        assert_eq!((own.blocking, own.skipped, own.exceptions), (0, 0, OWN_EXCEPTIONS.lines().count()));
     }
 
     #[test]

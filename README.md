@@ -299,6 +299,14 @@ Der Blocker ist von Haus aus an und arbeitet in zwei Schichten:
    sich die Listen ändern (rund sechs Sekunden im Hintergrund); beim Start
    stehen die Listen in weniger als einer Sekunde.
 
+Dazu kommen wenige **eigene Ausnahmen** (`OWN_EXCEPTIONS` in
+`src/filters.rs`) für Seiten, die eine Regel der Listen nachweislich kaputt
+macht – je nur für genau diese Seite. Bisher eine: YouTube wartet ohne
+gespeicherte Wahl zu Cookies auf einen eigenen Ping, den EasyPrivacy sperrt.
+Gesperrt blieb die Seite leer, und der Dialog „Bevor Sie zu YouTube
+weitergehen“ erschien gar nicht erst – in jedem privaten Fenster und bei
+jedem ersten Besuch.
+
 Gesperrt werden Abrufe (Skripte, Bilder, eingebettete Rahmen, Zählpixel …),
 Werbefenster und einzelne Seiten, die sich ungefragt öffnen; ausgeblendet
 werden die leeren Flächen, die Werbung sonst hinterlässt. Was sich in WebKits

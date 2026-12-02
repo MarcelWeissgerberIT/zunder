@@ -815,10 +815,14 @@ fn start_build(big: &Rc<RefCell<Big>>, proxy: &EventLoopProxy<UserEvent>) {
                 _ => {}
             }
         }
-        let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+        let mut refs: Vec<&str> = texts.iter().map(String::as_str).collect();
         let converted = match guard {
             true => filters::convert_guard(&refs, compat),
-            false => filters::convert(&refs, compat),
+            false => {
+                // Zunders eigene Ausnahmen stehen hinter den Listen und wirken wie deren.
+                refs.push(filters::OWN_EXCEPTIONS);
+                filters::convert(&refs, compat)
+            }
         };
         let index = guard.then(|| filters::guard_index(&refs));
         let _ = proxy.send_event(UserEvent::Filters(FilterEvent::Converted {
